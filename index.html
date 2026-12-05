@@ -25,18 +25,21 @@
 </main>
 <div class="overlay" id="overlay"><div class="modal"><h2 id="modalTitle">탈출 성공!</h2><p id="modalText">자동차가 무사히 탈출했어요!</p><button id="modalBtn">다시 플레이</button></div></div>
 <script>
-const N=8, icons=['❤️','⭐','🚙','🍃','🌸','🍊'];let grid=[],blocks=[],moves=24,selected=null,locked=false,won=false;
+const N=8, icons=['❤️','⭐','🚙','🍃','🌸','🍊'];
+// 1차 밸런스 기준값: 이동 24회, 장애물 총 내구도 8
+const MOVE_LIMIT=24;
+let grid=[],blocks=[],moves=MOVE_LIMIT,selected=null,locked=false,won=false;
 const board=document.getElementById('board');const $=id=>document.getElementById(id);
 // 자동차는 4행 2열에 고정. 오른쪽 탈출 차선의 장애물을 제거하는 것이 목표.
 const car={r:4,c:2};const roadCells=[ [4,3],[4,4],[4,5],[4,6],[4,7] ];
-const initialBlocks=[{r:4,c:3,type:'crate',hp:2},{r:4,c:4,type:'cone',hp:1},{r:4,c:5,type:'crate',hp:2},{r:4,c:6,type:'crate',hp:2},{r:4,c:7,type:'crate',hp:2}];
+const initialBlocks=[{r:4,c:3,type:'crate',hp:2},{r:4,c:4,type:'cone',hp:1},{r:4,c:5,type:'crate',hp:2},{r:4,c:6,type:'crate',hp:2},{r:4,c:7,type:'crate',hp:1}];
 function key(r,c){return r*N+c}function isCar(r,c){return r===car.r&&c===car.c}function getBlock(r,c){return blocks.find(b=>b.r===r&&b.c===c)}
 function randomTile(){return Math.floor(Math.random()*6)}
 function isBarrier(r,c){return r<0||r>=N||c<0||c>=N||isCar(r,c)||!!getBlock(r,c)||roadCells.some(([rr,cc])=>rr===r&&cc===c)}
 function makeGrid(){for(let attempt=0;attempt<250;attempt++){grid=Array.from({length:N},()=>Array(N).fill(-1));for(let r=0;r<N;r++)for(let c=0;c<N;c++){if(isBarrier(r,c))continue;let v;do{v=randomTile()}while((c>=2&&grid[r][c-1]===v&&grid[r][c-2]===v)||(r>=2&&grid[r-1][c]===v&&grid[r-2][c]===v));grid[r][c]=v}if(hasUsefulMove())return}}
 // A board is considered playable only when a legal swap can make a match beside an obstacle.
 function hasUsefulMove(){for(let r=0;r<N;r++)for(let c=0;c<N;c++){if(isBarrier(r,c))continue;for(let [dr,dc] of [[0,1],[1,0]]){let nr=r+dr,nc=c+dc;if(isBarrier(nr,nc))continue;[grid[r][c],grid[nr][nc]]=[grid[nr][nc],grid[r][c]];let m=findMatches(),useful=false;for(let id of m){let mr=Math.floor(id/N),mc=id%N;if([[1,0],[-1,0],[0,1],[0,-1]].some(([ar,ac])=>!!getBlock(mr+ar,mc+ac))){useful=true;break}}[grid[r][c],grid[nr][nc]]=[grid[nr][nc],grid[r][c]];if(useful)return true}}return false}
-function setup(){blocks=initialBlocks.map(x=>({...x}));moves=24;selected=null;locked=false;won=false;makeGrid();render();update();$('message').textContent='블록을 서로 바꿔 3개 이상 연결하세요.';$('hint').textContent='같은 블록 3개를 맞춰 자동차 앞길을 열어주세요!';$('overlay').style.display='none'}
+function setup(){blocks=initialBlocks.map(x=>({...x}));moves=MOVE_LIMIT;selected=null;locked=false;won=false;makeGrid();render();update();$('message').textContent='블록을 서로 바꿔 3개 이상 연결하세요.';$('hint').textContent='같은 블록 3개를 맞춰 자동차 앞길을 열어주세요!';$('overlay').style.display='none'}
 function render(){board.innerHTML='';for(let r=0;r<N;r++)for(let c=0;c<N;c++){let cell=document.createElement('div');cell.className='cell';cell.dataset.r=r;cell.dataset.c=c;
  let b=getBlock(r,c);if(isCar(r,c)){cell.classList.add('carcell');cell.innerHTML='<span class="car">🚗</span>'}
  else if(b){let el=document.createElement('div');el.className='blocker '+(b.type==='crate'?'crate':'cone');el.textContent=b.type==='crate'?'📦':'🚧';if(b.hp>1){let hp=document.createElement('span');hp.className='hp';hp.textContent=b.hp;el.append(hp)}cell.append(el)}
