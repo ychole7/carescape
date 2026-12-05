@@ -42,7 +42,7 @@ function hasUsefulMove(){for(let r=0;r<N;r++)for(let c=0;c<N;c++){if(isBarrier(r
 function setup(){blocks=initialBlocks.map(x=>({...x}));moves=MOVE_LIMIT;selected=null;locked=false;won=false;makeGrid();render();update();$('message').textContent='블록을 서로 바꿔 3개 이상 연결하세요.';$('hint').textContent='같은 블록 3개를 맞춰 자동차 앞길을 열어주세요!';$('overlay').style.display='none'}
 function render(){board.innerHTML='';for(let r=0;r<N;r++)for(let c=0;c<N;c++){let cell=document.createElement('div');cell.className='cell';cell.dataset.r=r;cell.dataset.c=c;
  let b=getBlock(r,c);if(isCar(r,c)){cell.classList.add('carcell');cell.innerHTML='<span class="car">🚗</span>'}
- else if(b){let el=document.createElement('div');el.className='blocker '+(b.type==='crate'?'crate':'cone');el.textContent=b.type==='crate'?'📦':'🚧';if(b.hp>1){let hp=document.createElement('span');hp.className='hp';hp.textContent=b.hp;el.append(hp)}cell.append(el)}
+ else if(b){let el=document.createElement('div');el.className='blocker '+(b.type==='crate'?'crate':'cone');el.textContent=b.type==='crate'?'📦':'🚧';let hp=document.createElement('span');hp.className='hp';hp.textContent=b.hp;el.append(hp);cell.append(el)}
  else if(roadCells.some(([rr,cc])=>rr===r&&cc===c)){cell.classList.add('road');if(c===7)cell.classList.add('exit')}
  else if(grid[r][c]>=0){let t=document.createElement('div');t.className='tile t'+grid[r][c]+(selected&&selected.r===r&&selected.c===c?' selected':'');t.textContent=icons[grid[r][c]];cell.append(t)}
  cell.addEventListener('click',()=>{if(board.dataset.swiped==='1'){board.dataset.swiped='0';return}tap(r,c)});board.append(cell)}}
@@ -59,7 +59,7 @@ function findMatches(){let set=new Set();for(let r=0;r<N;r++)for(let c=0;c<N;c++
 function resolve(matches){locked=true;let hit=new Set();for(let id of matches){let r=Math.floor(id/N),c=id%N;for(let [dr,dc] of [[1,0],[-1,0],[0,1],[0,-1]]){let b=getBlock(r+dr,c+dc);if(b)hit.add(b)}}
  // 매칭 타일 제거 후 인접 장애물에 피해
  matches.forEach(id=>{let r=Math.floor(id/N),c=id%N;grid[r][c]=-1});for(let b of hit){b.hp--;if(b.hp<=0)blocks=blocks.filter(x=>x!==b)}
- render();$('message').textContent=matches.size+'개 매칭! 주변 장애물이 약해졌어요.';
+ render();const damaged=hit.size;const destroyed=initialBlocks.length-blocks.length;let feedback=matches.size+'개 매칭! ';if(damaged===0)feedback+='장애물에 닿지 않았어요. 장애물 바로 옆에서 매칭해 보세요.';else feedback+='장애물 '+damaged+'개에 피해!'+(destroyed?' '+destroyed+'개 파괴했어요!':'');$('message').textContent=feedback;
  setTimeout(()=>{collapse();let next=findMatches();if(next.size){resolve(next);return}locked=false;update();checkWin();if(!won&&moves<=0)end(false)},260)}
 function collapse(){for(let c=0;c<N;c++){let start=0;while(start<N){while(start<N&&isBarrier(start,c))start++;if(start>=N)break;let end=start;while(end+1<N&&!isBarrier(end+1,c))end++;let vals=[];for(let r=end;r>=start;r--)if(grid[r][c]>=0)vals.push(grid[r][c]);let idx=0;for(let r=end;r>=start;r--)grid[r][c]=idx<vals.length?vals[idx++]:randomTile();start=end+1}}render()}
 function checkWin(){let blocked=roadCells.some(([r,c])=>getBlock(r,c));if(!blocked){won=true;locked=true;$('message').textContent='길이 열렸어요! 자동차가 탈출합니다!';let carEl=document.querySelector('.car');if(carEl){carEl.style.transition='transform .9s ease-in';carEl.style.transform='translateX(650%)'}setTimeout(()=>end(true),950)}}
