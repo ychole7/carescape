@@ -42,8 +42,8 @@ function render(){board.innerHTML='';for(let r=0;r<N;r++)for(let c=0;c<N;c++){le
  else if(b){let el=document.createElement('div');el.className='blocker '+(b.type==='crate'?'crate':'cone');el.textContent=b.type==='crate'?'📦':'🚧';if(b.hp>1){let hp=document.createElement('span');hp.className='hp';hp.textContent=b.hp;el.append(hp)}cell.append(el)}
  else if(roadCells.some(([rr,cc])=>rr===r&&cc===c)){cell.classList.add('road');if(c===7)cell.classList.add('exit')}
  else if(grid[r][c]>=0){let t=document.createElement('div');t.className='tile t'+grid[r][c]+(selected&&selected.r===r&&selected.c===c?' selected':'');t.textContent=icons[grid[r][c]];cell.append(t)}
- cell.addEventListener('click',()=>{if(board.dataset.swiped==='1'){board.dataset.swiped='0';return}tap(r,c)});board.append(cell)}
-// Drag one tile onto an adjacent tile to swap with a single gesture.
+ cell.addEventListener('click',()=>{if(board.dataset.swiped==='1'){board.dataset.swiped='0';return}tap(r,c)});board.append(cell)}}
+ // End render; pointer handlers are registered once, outside render.
 let pointerStart=null;
 board.addEventListener('pointerdown',e=>{const cell=e.target.closest('.cell');if(!cell||!cell.querySelector('.tile')||locked||won)return;pointerStart={x:e.clientX,y:e.clientY,r:+cell.dataset.r,c:+cell.dataset.c};cell.classList.add('swipe-source');try{board.setPointerCapture(e.pointerId)}catch(_){}});
 board.addEventListener('pointerup',e=>{if(!pointerStart)return;const start=pointerStart;pointerStart=null;board.querySelectorAll('.swipe-source').forEach(x=>x.classList.remove('swipe-source'));const dx=e.clientX-start.x,dy=e.clientY-start.y;if(Math.hypot(dx,dy)<18)return;const horizontal=Math.abs(dx)>Math.abs(dy);const end={r:start.r+(horizontal?0:Math.sign(dy)),c:start.c+(horizontal?Math.sign(dx):0)};if(end.r<0||end.r>=N||end.c<0||end.c>=N)return;board.dataset.swiped='1';selected=null;swap({r:start.r,c:start.c},end)});
