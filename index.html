@@ -26,6 +26,7 @@
 <div class="overlay" id="overlay"><div class="modal"><h2 id="modalTitle">탈출 성공!</h2><p id="modalText">자동차가 무사히 탈출했어요!</p><button id="modalBtn">다시 플레이</button></div></div>
 <script>
 const N=8; // 차량 정비 테마 토이 블록 스프라이트
+const icons=['red fuel can','blue tire','yellow traffic cone','green jerrycan','purple wrench','orange road barrier'];
 // 1차 밸런스 기준값: 이동 24회, 장애물 총 내구도 8
 const MOVE_LIMIT=24;
 let grid=[],blocks=[],moves=MOVE_LIMIT,selected=null,locked=false,won=false;
