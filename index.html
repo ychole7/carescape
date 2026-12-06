@@ -16,20 +16,20 @@
 @media(min-width:480px){:root{--tile:56px}.app{padding-top:20px}.board{gap:4px}.cell{border-radius:10px}}
 </style></head>
 <body><main class="app">
- <header class="top"><div class="pill"><small>STAGE</small><strong>01</strong></div><div class="brand">🚗 로드팡!</div><div class="pill"><small>이동 횟수</small><strong id="moves">24</strong></div></header>
+ <header class="top"><div class="pill"><small>STAGE</small><strong id="stage">01</strong></div><div class="brand">🚗 로드팡!</div><div class="pill"><small>이동 횟수</small><strong id="moves">24</strong></div></header>
  <section class="goalbar"><div class="goal"><span>📦</span><div>장애물 <b id="left">5</b></div></div><div class="goal"><span>🚘</span><div>탈출 <b>1대</b></div></div><div class="goal"><span>🚪</span><div>탈출구 <b id="exitState">잠김</b></div></div></section>
  <div class="hint" id="hint">같은 블록 3개를 맞춰 자동차 앞길을 열어주세요!</div>
  <section class="board-wrap"><div class="board" id="board" aria-label="게임 보드"></div></section>
  <div class="message" id="message">블록을 서로 바꿔 3개 이상 연결하세요.</div>
  <section class="bottom"><button class="action" id="shuffle"><span>🔀</span>섞기</button><button class="action" id="restart"><span>↻</span>다시하기</button><button class="action" id="help"><span>💡</span>도움말</button></section>
 </main>
-<div class="overlay" id="overlay"><div class="modal"><h2 id="modalTitle">탈출 성공!</h2><p id="modalText">자동차가 무사히 탈출했어요!</p><button id="modalBtn">다시 플레이</button></div></div>
+<div class="overlay" id="overlay"><div class="modal"><h2 id="modalTitle">탈출 성공!</h2><p id="modalText">자동차가 무사히 탈출했어요!</p><p id="rewardText"></p><button id="modalBtn">다시 도전</button></div></div>
 <script>
 const N=8; // 차량 정비 테마 토이 블록 스프라이트
 const icons=['red fuel can','blue tire','yellow traffic cone','green jerrycan','purple wrench','orange road barrier'];
 // 1차 밸런스 기준값: 이동 24회, 장애물 총 내구도 8
 const MOVE_LIMIT=24;
-let grid=[],blocks=[],moves=MOVE_LIMIT,selected=null,locked=false,won=false;
+let grid=[],blocks=[],moves=MOVE_LIMIT,selected=null,locked=false,won=false,stage=1,coins=0;
 const board=document.getElementById('board');const $=id=>document.getElementById(id);
 // 자동차는 4행 2열에 고정. 오른쪽 탈출 차선의 장애물을 제거하는 것이 목표.
 const car={r:4,c:2};const roadCells=[ [4,3],[4,4],[4,5],[4,6],[4,7] ];
@@ -40,7 +40,7 @@ function isBarrier(r,c){return r<0||r>=N||c<0||c>=N||isCar(r,c)||!!getBlock(r,c)
 function makeGrid(){for(let attempt=0;attempt<250;attempt++){grid=Array.from({length:N},()=>Array(N).fill(-1));for(let r=0;r<N;r++)for(let c=0;c<N;c++){if(isBarrier(r,c))continue;let v;do{v=randomTile()}while((c>=2&&grid[r][c-1]===v&&grid[r][c-2]===v)||(r>=2&&grid[r-1][c]===v&&grid[r-2][c]===v));grid[r][c]=v}if(hasUsefulMove())return}}
 // A board is considered playable only when a legal swap can make a match beside an obstacle.
 function hasUsefulMove(){for(let r=0;r<N;r++)for(let c=0;c<N;c++){if(isBarrier(r,c))continue;for(let [dr,dc] of [[0,1],[1,0]]){let nr=r+dr,nc=c+dc;if(isBarrier(nr,nc))continue;[grid[r][c],grid[nr][nc]]=[grid[nr][nc],grid[r][c]];let m=findMatches(),useful=false;for(let id of m){let mr=Math.floor(id/N),mc=id%N;if([[1,0],[-1,0],[0,1],[0,-1]].some(([ar,ac])=>!!getBlock(mr+ar,mc+ac))){useful=true;break}}[grid[r][c],grid[nr][nc]]=[grid[nr][nc],grid[r][c]];if(useful)return true}}return false}
-function setup(){blocks=initialBlocks.map(x=>({...x}));moves=MOVE_LIMIT;selected=null;locked=false;won=false;makeGrid();render();update();$('message').textContent='블록을 서로 바꿔 3개 이상 연결하세요.';$('hint').textContent='같은 블록 3개를 맞춰 자동차 앞길을 열어주세요!';$('overlay').style.display='none'}
+function setup(){blocks=initialBlocks.map(x=>({...x}));if(stage>=2)blocks[0].hp+=1;moves=MOVE_LIMIT+(stage>=2?2:0);selected=null;locked=false;won=false;makeGrid();render();update();$('message').textContent='블록을 서로 바꿔 3개 이상 연결하세요.';$('hint').textContent='같은 블록 3개를 맞춰 자동차 앞길을 열어주세요!';$('overlay').style.display='none'}
 function render(){board.innerHTML='';for(let r=0;r<N;r++)for(let c=0;c<N;c++){let cell=document.createElement('div');cell.className='cell';cell.dataset.r=r;cell.dataset.c=c;
  let b=getBlock(r,c);if(isCar(r,c)){cell.classList.add('carcell');cell.innerHTML='<span class="car">🚗</span>'}
  else if(b){let el=document.createElement('div');el.className='blocker '+(b.type==='crate'?'crate':'cone');el.textContent='';let hp=document.createElement('span');hp.className='hp';hp.textContent=b.hp;el.append(hp);cell.append(el)}
@@ -52,7 +52,7 @@ let pointerStart=null;
 board.addEventListener('pointerdown',e=>{const cell=e.target.closest('.cell');if(!cell||!cell.querySelector('.tile')||locked||won)return;pointerStart={x:e.clientX,y:e.clientY,r:+cell.dataset.r,c:+cell.dataset.c};cell.classList.add('swipe-source');try{board.setPointerCapture(e.pointerId)}catch(_){}});
 board.addEventListener('pointerup',e=>{if(!pointerStart)return;const start=pointerStart;pointerStart=null;board.querySelectorAll('.swipe-source').forEach(x=>x.classList.remove('swipe-source'));const dx=e.clientX-start.x,dy=e.clientY-start.y;if(Math.hypot(dx,dy)<18)return;const horizontal=Math.abs(dx)>Math.abs(dy);const end={r:start.r+(horizontal?0:Math.sign(dy)),c:start.c+(horizontal?Math.sign(dx):0)};if(end.r<0||end.r>=N||end.c<0||end.c>=N)return;board.dataset.swiped='1';selected=null;swap({r:start.r,c:start.c},end)});
 board.addEventListener('pointercancel',()=>{pointerStart=null;board.querySelectorAll('.swipe-source').forEach(x=>x.classList.remove('swipe-source'))});
-function update(){ $('moves').textContent=moves;$('left').textContent=blocks.length;$('exitState').textContent=blocks.length===0?'개방':'잠김';}
+function update(){ $('moves').textContent=moves;$('left').textContent=blocks.length;$('exitState').textContent=blocks.length===0?'개방':'잠김';$('stage').textContent=String(stage).padStart(2,'0');}
 function animateSwap(a,b){const ca=board.querySelector(`.cell[data-r="${a.r}"][data-c="${a.c}"]`),cb=board.querySelector(`.cell[data-r="${b.r}"][data-c="${b.c}"]`);if(!ca||!cb)return;const ra=ca.getBoundingClientRect(),rb=cb.getBoundingClientRect();const ta=cb.querySelector('.tile'),tb=ca.querySelector('.tile');const run=(el,dx,dy)=>{if(!el)return;el.style.transition='none';el.style.transform=`translate(${dx}px,${dy}px) scale(.92)`;requestAnimationFrame(()=>{el.style.transition='transform 190ms cubic-bezier(.2,.85,.25,1.2)';el.style.transform='';el.classList.add('swap-arrive');setTimeout(()=>{el.style.transition='';el.classList.remove('swap-arrive')},240)})};run(ta,ra.left-rb.left,ra.top-rb.top);run(tb,rb.left-ra.left,rb.top-ra.top)}
 function tap(r,c){if(locked||won||isCar(r,c)||getBlock(r,c)||grid[r][c]<0)return;if(!selected){selected={r,c};render();return}let a=selected;selected=null;if(Math.abs(a.r-r)+Math.abs(a.c-c)!==1){selected={r,c};render();return}swap(a,{r,c});}
 function swap(a,b){[grid[a.r][a.c],grid[b.r][b.c]]=[grid[b.r][b.c],grid[a.r][a.c]];let matches=findMatches();if(!matches.size){render();animateSwap(a,b);setTimeout(()=>{[grid[a.r][a.c],grid[b.r][b.c]]=[grid[b.r][b.c],grid[a.r][a.c]];render()},205);$('message').textContent='3개 이상 연결되지 않아 원래 자리로 돌아왔어요.';return}moves--;update();render();animateSwap(a,b);setTimeout(()=>resolve(matches),195)}
@@ -63,7 +63,7 @@ function resolve(matches){locked=true;let hit=new Set();for(let id of matches){l
  render();const damaged=hit.size;const destroyed=initialBlocks.length-blocks.length;let feedback=matches.size+'개 매칭! ';if(damaged===0)feedback+='장애물에 닿지 않았어요. 장애물 바로 옆에서 매칭해 보세요.';else feedback+='장애물 '+damaged+'개에 피해!'+(destroyed?' '+destroyed+'개 파괴했어요!':'');$('message').textContent=feedback;
  setTimeout(()=>{collapse();let next=findMatches();if(next.size){resolve(next);return}locked=false;update();checkWin();if(!won&&moves<=0)end(false)},260)}
 function collapse(){for(let c=0;c<N;c++){let start=0;while(start<N){while(start<N&&isBarrier(start,c))start++;if(start>=N)break;let end=start;while(end+1<N&&!isBarrier(end+1,c))end++;let vals=[];for(let r=end;r>=start;r--)if(grid[r][c]>=0)vals.push(grid[r][c]);let idx=0;for(let r=end;r>=start;r--)grid[r][c]=idx<vals.length?vals[idx++]:randomTile();start=end+1}}render()}
-function checkWin(){let blocked=roadCells.some(([r,c])=>getBlock(r,c));if(!blocked){won=true;locked=true;$('message').textContent='길이 열렸어요! 자동차가 탈출합니다!';let carEl=document.querySelector('.car');if(carEl){carEl.style.transition='transform .9s ease-in';carEl.style.transform='translateX(650%)'}setTimeout(()=>end(true),950)}}
-function end(success){$('modalTitle').textContent=success?'탈출 성공! 🎉':'아쉬워요!';$('modalText').textContent=success?'자동차가 시원하게 탈출했어요. 다음 스테이지도 도전해 볼까요?':'이동 횟수를 모두 사용했어요. 다시 도전해 보세요!';$('modalBtn').textContent=success?'한 번 더 플레이':'다시 도전';$('overlay').style.display='flex'}
+function checkWin(){let blocked=roadCells.some(([r,c])=>getBlock(r,c));if(!blocked&&!won){won=true;locked=true;$('message').textContent='출구 개방! 자동차가 탈출합니다!';let carEl=document.querySelector('.car');if(carEl){const travel=board.clientWidth/8*6;carEl.style.transition='transform .95s cubic-bezier(.2,.75,.25,1)';carEl.style.transform=`translateX(${travel}px)`}setTimeout(()=>end(true),1050)}}
+function end(success){$('modalTitle').textContent=success?'STAGE CLEAR! 🎉':'아쉬워요!';$('modalText').textContent=success?`STAGE ${String(stage).padStart(2,'0')} 클리어! 자동차가 무사히 탈출했어요.`:'이동 횟수를 모두 사용했어요. 다시 도전해 보세요!';if(success){const reward=100+(stage-1)*20;coins+=reward;$('rewardText').textContent=`🪙 코인 +${reward}  ·  누적 ${coins}`;$('modalBtn').textContent='다음 스테이지';$('modalBtn').onclick=()=>{stage++;setup()}}else{$('rewardText').textContent='';$('modalBtn').textContent='다시 도전';$('modalBtn').onclick=setup}$('overlay').style.display='flex'}
 $('restart').onclick=setup;$('modalBtn').onclick=setup;$('shuffle').onclick=()=>{if(locked||won||moves<=0)return;moves--;makeGrid();update();render();$('message').textContent='장애물에 피해를 줄 수 있는 새 배치로 섞었어요. 이동 횟수 1회 사용!';if(moves===0)end(false)};$('help').onclick=()=>$('message').textContent='옆 블록을 바꿔 3개 이상 매칭하세요. 매칭된 블록 바로 옆 장애물이 피해를 입습니다. 오른쪽 차선의 장애물을 모두 없애면 초록색 출구 게이트가 열리고 자동차가 탈출합니다!';setup();
 </script></body></html>
